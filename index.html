@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Kuliahku — Manajemen Kuliah</title>
+  <?!= include('css'); ?>
+</head>
+<body>
+
+  <!-- LAYAR LOGIN -->
+  <div id="loginScreen" class="login-wrapper">
+    <div class="login-card">
+      <div class="brand-logo">K</div>
+      <h2 style="font-weight: 800; font-size: 22px;">Kuliahku</h2>
+      <p style="color: var(--text-muted); font-size: 13px; margin: 6px 0 24px;">
+        Masuk untuk mengelola tugas, jadwal & uang saku
+      </p>
+      <form onsubmit="handleLogin(event)">
+        <div class="form-group">
+          <label>Username</label>
+          <input type="text" id="loginUsername" class="form-control" placeholder="Contoh: admin" required>
+        </div>
+        <div class="form-group">
+          <label>PIN Akses</label>
+          <input type="password" id="loginPin" class="form-control" placeholder="••••" maxlength="6" required>
+        </div>
+        <button type="submit" id="btnLogin" class="btn btn-primary" style="width: 100%; padding: 12px; margin-top: 8px;">
+          Masuk ke Dashboard
+        </button>
+      </form>
+      <p style="font-size: 11px; color: var(--text-muted); margin-top: 18px;">
+        Default awal: <b>admin</b> / PIN: <b>1234</b>
+      </p>
+    </div>
+  </div>
+
+  <!-- APLIKASI UTAMA -->
+  <div id="appScreen" class="app-container hidden">
+    <!-- SIDEBAR / MOBILE BOTTOM NAV -->
+    <aside class="sidebar">
+      <div class="brand-logo" style="width: 44px; height: 44px; font-size: 20px; margin-bottom: 0;">K</div>
+      <nav class="nav-list">
+        <button class="nav-item active" onclick="switchTab('overview', this)" title="Dashboard Overview">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+        </button>
+        <button class="nav-item" onclick="switchTab('tugas', this)" title="Manajemen Tugas">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        </button>
+        <button class="nav-item" onclick="switchTab('jadwal', this)" title="Jadwal Kuliah">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        </button>
+        <button class="nav-item" onclick="switchTab('keuangan', this)" title="Uang Saku">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+        </button>
+        <button class="nav-item" onclick="switchTab('akademik', this)" title="IPK, Absensi & Catatan">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+        </button>
+        <button class="nav-item" onclick="switchTab('settings', this)" title="Pengaturan & Akun">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </nav>
+      <button class="nav-item logout-desktop" onclick="logout()" title="Keluar">
+        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+      </button>
+    </aside>
+
+    <!-- KONTEN UTAMA -->
+    <main class="main-content">
+      <!-- TOPBAR -->
+      <div class="topbar">
+        <div class="search-box">
+          <svg width="16" height="16" fill="none" stroke="#6B7280" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" id="globalSearch" placeholder="Cari tugas, mata kuliah, transaksi..." oninput="handleGlobalSearch()">
+        </div>
+        <div class="topbar-right">
+          <span class="pill-badge" id="todayDateBadge">📅 Memuat...</span>
+          <button class="btn btn-outline btn-sm" onclick="refreshData()">↻ Sync</button>
+          <span class="pill-badge" style="background: var(--primary-light); color: var(--primary);" id="userProfileBadge">👤 User</span>
+        </div>
+      </div>
+
+      <!-- TAB 1: DASHBOARD OVERVIEW -->
+      <section id="tab-overview" class="tab-section">
+        <div class="page-header">
+          <div>
+            <h1>Dashboard Overview</h1>
+            <p>Semua ringkasan tugas, jadwal kuliah, dan uang saku dalam satu tempat</p>
+          </div>
+          <div style="display: flex; gap: 8px;">
+            <button class="btn btn-outline" onclick="openModalKeuangan()">+ Catat Uang</button>
+            <button class="btn btn-primary" onclick="openModal('modalTugas')">+ Tambah Tugas</button>
+          </div>
+        </div>
+
+        <!-- BARIS ATAS 3 KOLOM -->
+        <div class="grid-3">
+          <!-- KARTU 1: TOTAL SALDO UANG SAKU -->
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Sisa Saldo Uang Saku</span>
+              <span class="badge badge-purple" id="badgeSemester">Semester 1</span>
+            </div>
+            <div class="metric-big" id="ovTotalSaldo">Rp 0</div>
+            <p style="font-size: 12px; color: var(--success); font-weight: 600; margin-top: 6px;" id="ovPemasukanInfo">
+              + Pemasukan: Rp 0
+            </p>
+            <svg viewBox="0 0 260 65" style="width: 100%; height: 65px; margin-top: 12px;">
+              <defs>
+                <linearGradient id="sparkGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#635BFF" stop-opacity="0.25"/>
+                  <stop offset="100%" stop-color="#635BFF" stop-opacity="0"/>
+                </linearGradient>
+              </defs>
+              <path d="M0,50 Q45,25 90,38 T180,20 T260,12 L260,65 L0,65 Z" fill="url(#sparkGrad)"/>
+              <path d="M0,50 Q45,25 90,38 T180,20 T260,12" fill="none" stroke="#635BFF" stroke-width="3" stroke-linecap="round"/>
+            </svg>
+          </div>
+
+          <!-- KARTU 2: SPENDING OVERVIEW (GAUGE) -->
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Spending Overview</span>
+              <span class="badge badge-amber" id="ovLimitPercent">0% Limit</span>
+            </div>
+            <div class="gauge-wrapper">
+              <svg width="210" height="115" viewBox="0 0 210 115">
+                <path d="M 20 100 A 85 85 0 0 1 190 100" fill="none" stroke="#ECEEFF" stroke-width="16" stroke-linecap="round"/>
+                <path id="gaugeArc" d="M 20 100 A 85 85 0 0 1 190 100" fill="none" stroke="#635BFF" stroke-width="16" stroke-linecap="round" stroke-dasharray="267" stroke-dashoffset="267"/>
+              </svg>
+              <div class="gauge-center-text">
+                <div style="font-size: 20px; font-weight: 800;" id="ovTotalKeluar">Rp 0</div>
+                <div style="font-size: 11px; color: var(--text-muted);" id="ovLimitText">dari batas Rp 1.500.000</div>
+              </div>
+            </div>
+            <div style="display: flex; justify-content: space-between; font-size: 12px; margin-top: 8px; padding-top: 8px; border-top: 1px solid #F3F4F6;">
+              <span>Makan: <b id="catMakan">Rp 0</b></span>
+              <span>Kuliah: <b id="catKuliah">Rp 0</b></span>
+              <span>Lainnya: <b id="catLainnya">Rp 0</b></span>
+            </div>
+          </div>
+
+          <!-- KARTU 3: KARTU MAHASISWA & PROGRES TUGAS -->
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Kartu Akademik</span>
+              <span style="font-size: 12px; font-weight: 700; color: var(--primary);" id="ovIpkBadge">IPK: 0.00</span>
+            </div>
+            <div class="student-card-visual">
+              <div style="font-size: 11px; opacity: 0.85; letter-spacing: 1px;">KULIAHKU STUDENT PASS</div>
+              <div style="font-size: 18px; font-weight: 800; margin: 10px 0 4px;" id="cardStudentName">Mahasiswa</div>
+              <div style="font-size: 12px; opacity: 0.9;" id="cardStudentRole">Owner • Aktif</div>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 14px;">
+              <div>
+                <div style="font-size: 11px; color: var(--text-muted);">Tugas Aktif</div>
+                <div style="font-size: 16px; font-weight: 800;" id="ovTugasAktif">0 Tugas</div>
+              </div>
+              <div style="text-align: right;">
+                <div style="font-size: 11px; color: var(--text-muted);">Kehadiran Rata-rata</div>
+                <div style="font-size: 16px; font-weight: 800; color: var(--success);" id="ovAbsenPct">100%</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- BARIS BAWAH 3 KOLOM -->
+        <div class="grid-3">
+          <!-- GRAFIK CASH FLOW -->
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Arus Kas per Kategori</span>
+              <span class="badge badge-purple">Pengeluaran</span>
+            </div>
+            <div class="bar-chart" id="cashFlowBars"></div>
+          </div>
+
+          <!-- JADWAL HARI INI -->
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Jadwal Kuliah Hari Ini</span>
+              <button class="btn btn-outline btn-sm" onclick="switchTab('jadwal')">Semua</button>
+            </div>
+            <div class="list-stack" id="ovJadwalList"></div>
+          </div>
+
+          <!-- UPCOMING DEADLINES -->
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Deadline Tugas Terdekat</span>
+              <button class="btn btn-outline btn-sm" onclick="switchTab('tugas')">Kelola</button>
+            </div>
+            <div class="list-stack" id="ovTugasList"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: MANAJEMEN TUGAS -->
+      <section id="tab-tugas" class="tab-section hidden">
+        <div class="page-header">
+          <div>
+            <h1>Manajemen Tugas Kuliah</h1>
+            <p>Pantau tenggat waktu, prioritas, status pengerjaan & lampiran Google Drive</p>
+          </div>
+          <button class="btn btn-primary" onclick="openModal('modalTugas')">+ Tugas Baru</button>
+        </div>
+        <div class="card">
+          <div style="display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap;">
+            <select id="filterStatusTugas" class="form-control" style="max-width: 200px;" onchange="renderTugas()">
+              <option value="ALL">Semua Status</option>
+              <option value="Belum Dikerjakan">Belum Dikerjakan</option>
+              <option value="Proses">Proses</option>
+              <option value="Selesai">Selesai</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID & Judul Tugas</th>
+                  <th>Mata Kuliah</th>
+                  <th>Deadline</th>
+                  <th>Prioritas</th>
+                  <th>Status</th>
+                  <th>Lampiran</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyTugas"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: JADWAL KULIAH -->
+      <section id="tab-jadwal" class="tab-section hidden">
+        <div class="page-header">
+          <div>
+            <h1>Jadwal Kuliah & Agenda</h1>
+            <p>Jadwal mata kuliah mingguan rutin maupun agenda ujian/kegiatan khusus</p>
+          </div>
+          <button class="btn btn-primary" onclick="openModal('modalJadwal')">+ Tambah Jadwal</button>
+        </div>
+        <div class="card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Hari / Tanggal</th>
+                  <th>Jam</th>
+                  <th>Mata Kuliah / Agenda</th>
+                  <th>Ruangan & Dosen</th>
+                  <th>Tipe</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyJadwal"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: KEUANGAN UANG SAKU -->
+      <section id="tab-keuangan" class="tab-section hidden">
+        <div class="page-header">
+          <div>
+            <h1>Keuangan Uang Saku</h1>
+            <p>Catat, ubah, dan kelola pemasukan serta pengeluaran harian beserta bukti struk</p>
+          </div>
+          <button class="btn btn-primary" onclick="openModalKeuangan()">+ Catat Transaksi</button>
+        </div>
+        <div class="card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Tanggal</th>
+                  <th>Kategori & Catatan</th>
+                  <th>Jenis</th>
+                  <th>Nominal</th>
+                  <th>Bukti</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyKeuangan"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: UTILITAS AKADEMIK (ABSENSI, IPK, CATATAN) -->
+      <section id="tab-akademik" class="tab-section hidden">
+        <div class="page-header">
+          <div>
+            <h1>Utilitas Akademik</h1>
+            <p>Tracker kehadiran kuliah, kalkulator simulasi IPK, dan catatan materi cepat</p>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button class="btn btn-outline" onclick="openModal('modalAbsensi')">+ Absensi</button>
+            <button class="btn btn-outline" onclick="openModal('modalIPK')">+ Nilai IPK</button>
+            <button class="btn btn-primary" onclick="openModal('modalCatatan')">+ Catatan</button>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Tracker Kehadiran (Min. 75%)</span>
+            </div>
+            <div class="list-stack" id="listAbsensi"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Simulasi & Riwayat IPK</span>
+              <span class="badge badge-purple" id="akademikIpkTotal">IPK: 0.00</span>
+            </div>
+            <div class="list-stack" id="listIPK"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Catatan Kuliah Cepat</span>
+            </div>
+            <div class="list-stack" id="listCatatan"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 6: PENGATURAN & MANAJEMEN AKUN TEMAN -->
+      <section id="tab-settings" class="tab-section hidden">
+        <div class="page-header">
+          <div>
+            <h1>Pengaturan & Berbagi Akses</h1>
+            <p>Atur batas pengeluaran bulanan dan kelola akun teman yang boleh mengakses</p>
+          </div>
+          <button class="btn btn-outline" style="color: var(--danger);" onclick="logout()">Keluar Akun</button>
+        </div>
+
+        <div class="grid-2" id="ownerOnlySettings">
+          <div class="card">
+            <h3 style="font-size: 16px; margin-bottom: 14px;">Konfigurasi Anggaran & Semester</h3>
+            <div class="form-group">
+              <label>Batas Limit Pengeluaran (Rp)</label>
+              <input type="number" id="setLimitInput" class="form-control">
+            </div>
+            <div class="form-group">
+              <label>Semester Aktif</label>
+              <input type="text" id="setSemesterInput" class="form-control">
+            </div>
+            <button class="btn btn-primary" onclick="saveSettings()">Simpan Pengaturan</button>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3 style="font-size: 16px;">Kelola Akses Teman</h3>
+              <button class="btn btn-primary btn-sm" onclick="openModal('modalUser')">+ Tambah Akun</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Username</th>
+                    <th>Nama</th>
+                    <th>Hak Akses</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="tbodyUsers"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL TAMBAH TUGAS -->
+  <div id="modalTugas" class="modal-backdrop">
+    <div class="modal-box">
+      <h3 style="margin-bottom: 16px;">Tambah Tugas Kuliah</h3>
+      <form onsubmit="submitTugas(event)">
+        <div class="form-group"><label>Judul Tugas</label><input type="text" id="tgsJudul" class="form-control" required></div>
+        <div class="form-group"><label>Mata Kuliah</label><input type="text" id="tgsMatkul" class="form-control" required></div>
+        <div class="form-group"><label>Deskripsi / Catatan</label><textarea id="tgsDesk" class="form-control" rows="2"></textarea></div>
+        <div class="grid-2" style="gap: 10px;">
+          <div class="form-group"><label>Deadline</label><input type="datetime-local" id="tgsDeadline" class="form-control" required></div>
+          <div class="form-group"><label>Prioritas</label>
+            <select id="tgsPrioritas" class="form-control"><option>Tinggi</option><option selected>Sedang</option><option>Rendah</option></select>
+          </div>
+        </div>
+        <div class="form-group"><label>Lampiran File ke Drive (Opsional)</label><input type="file" id="tgsFile" class="form-control"></div>
+        <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px;">
+          <button type="button" class="btn btn-outline" onclick="closeModal('modalTugas')">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Tugas</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL TAMBAH JADWAL -->
+  <div id="modalJadwal" class="modal-backdrop">
+    <div class="modal-box">
+      <h3 style="margin-bottom: 16px;">Tambah Jadwal Kuliah</h3>
+      <form onsubmit="submitJadwal(event)">
+        <div class="grid-2" style="gap: 10px;">
+          <div class="form-group"><label>Tipe Jadwal</label>
+            <select id="jdwTipe" class="form-control"><option value="Rutin">Rutin Mingguan</option><option value="Sekali">Agenda Sekali Waktu</option></select>
+          </div>
+          <div class="form-group"><label>Hari</label>
+            <select id="jdwHari" class="form-control"><option>Senin</option><option>Selasa</option><option>Rabu</option><option>Kamis</option><option>Jumat</option><option>Sabtu</option><option>Minggu</option></select>
+          </div>
+        </div>
+        <div class="form-group"><label>Tanggal Spesifik (Jika Sekali Waktu)</label><input type="date" id="jdwTanggal" class="form-control"></div>
+        <div class="grid-2" style="gap: 10px;">
+          <div class="form-group"><label>Jam Mulai</label><input type="time" id="jdwMulai" class="form-control" required></div>
+          <div class="form-group"><label>Jam Selesai</label><input type="time" id="jdwSelesai" class="form-control" required></div>
+        </div>
+        <div class="form-group"><label>Mata Kuliah / Kegiatan</label><input type="text" id="jdwMatkul" class="form-control" required></div>
+        <div class="grid-2" style="gap: 10px;">
+          <div class="form-group"><label>Ruangan</label><input type="text" id="jdwRuang" class="form-control"></div>
+          <div class="form-group"><label>Dosen / PIC</label><input type="text" id="jdwDosen" class="form-control"></div>
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px;">
+          <button type="button" class="btn btn-outline" onclick="closeModal('modalJadwal')">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Jadwal</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL CATAT & EDIT KEUANGAN -->
+  <div id="modalKeuangan" class="modal-backdrop">
+    <div class="modal-box">
+      <h3 id="modalKeuanganTitle" style="margin-bottom: 16px;">Catat Transaksi Uang Saku</h3>
+      <form onsubmit="submitKeuangan(event)">
+        <input type="hidden" id="keuId">
+        <input type="hidden" id="keuBuktiLama">
+        <div class="grid-2" style="gap: 10px;">
+          <div class="form-group"><label>Jenis</label>
+            <select id="keuJenis" class="form-control"><option value="Pengeluaran">Pengeluaran</option><option value="Pemasukan">Pemasukan</option></select>
+          </div>
+          <div class="form-group"><label>Kategori</label>
+            <select id="keuKategori" class="form-control">
+              <option>Makan & Minum</option><option>Kebutuhan Kuliah</option><option>Transportasi</option><option>Hiburan</option><option>Uang Saku</option><option>Lainnya</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-2" style="gap: 10px;">
+          <div class="form-group"><label>Nominal (Rp)</label><input type="number" id="keuNominal" class="form-control" required></div>
+          <div class="form-group"><label>Tanggal</label><input type="date" id="keuTanggal" class="form-control" required></div>
+        </div>
+        <div class="form-group"><label>Catatan</label><input type="text" id="keuCatatan" class="form-control" placeholder="Contoh: Beli buku kalkulus"></div>
+        <div class="form-group">
+          <label>Foto Struk / Bukti (Opsional — biarkan kosong jika tidak diganti)</label>
+          <input type="file" id="keuFile" accept="image/*" class="form-control">
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px;">
+          <button type="button" class="btn btn-outline" onclick="closeModal('modalKeuangan')">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Transaksi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL ABSENSI -->
+  <div id="modalAbsensi" class="modal-backdrop">
+    <div class="modal-box">
+      <h3 style="margin-bottom: 16px;">Catat Kehadiran Kuliah</h3>
+      <form onsubmit="submitAbsensi(event)">
+        <div class="form-group"><label>Mata Kuliah</label><input type="text" id="absMatkul" class="form-control" required></div>
+        <div class="grid-2" style="gap: 10px;">
+          <div class="form-group"><label>Pertemuan Ke-</label><input type="number" id="absKe" class="form-control" value="1" required></div>
+          <div class="form-group"><label>Tanggal</label><input type="date" id="absTanggal" class="form-control" required></div>
+        </div>
+        <div class="form-group"><label>Status Kehadiran</label>
+          <select id="absStatus" class="form-control"><option>Hadir</option><option>Izin</option><option>Sakit</option><option>Alpa</option></select>
+        </div>
+        <div class="form-group"><label>Keterangan</label><input type="text" id="absKet" class="form-control"></div>
+        <div style="display: flex; justify-content: flex-end; gap: 8px;">
+          <button type="button" class="btn btn-outline" onclick="closeModal('modalAbsensi')">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL IPK -->
+  <div id="modalIPK" class="modal-backdrop">
+    <div class="modal-box">
+      <h3 style="margin-bottom: 16px;">Tambah Nilai Mata Kuliah</h3>
+      <form onsubmit="submitIPK(event)">
+        <div class="form-group"><label>Semester</label><input type="text" id="ipkSem" class="form-control" value="Semester 1" required></div>
+        <div class="form-group"><label>Mata Kuliah</label><input type="text" id="ipkMatkul" class="form-control" required></div>
+        <div class="grid-2" style="gap: 10px;">
+          <div class="form-group"><label>Jumlah SKS</label><input type="number" id="ipkSks" class="form-control" value="3" min="1" max="6" required></div>
+          <div class="form-group"><label>Nilai Huruf</label>
+            <select id="ipkHuruf" class="form-control"><option>A</option><option>AB</option><option>B</option><option>BC</option><option>C</option><option>D</option><option>E</option></select>
+          </div>
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 8px;">
+          <button type="button" class="btn btn-outline" onclick="closeModal('modalIPK')">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL CATATAN -->
+  <div id="modalCatatan" class="modal-backdrop">
+    <div class="modal-box">
+      <h3 style="margin-bottom: 16px;">Buat Catatan Kuliah</h3>
+      <form onsubmit="submitCatatan(event)">
+        <div class="form-group"><label>Mata Kuliah</label><input type="text" id="ctnMatkul" class="form-control" required></div>
+        <div class="form-group"><label>Judul Materi</label><input type="text" id="ctnJudul" class="form-control" required></div>
+        <div class="form-group"><label>Isi Ringkasan</label><textarea id="ctnIsi" class="form-control" rows="4" required></textarea></div>
+        <div style="display: flex; justify-content: flex-end; gap: 8px;">
+          <button type="button" class="btn btn-outline" onclick="closeModal('modalCatatan')">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL TAMBAH USER TEMAN -->
+  <div id="modalUser" class="modal-backdrop">
+    <div class="modal-box">
+      <h3 style="margin-bottom: 16px;">Tambah / Edit Akun Teman</h3>
+      <form onsubmit="submitUser(event)">
+        <div class="form-group"><label>Username</label><input type="text" id="usrName" class="form-control" required></div>
+        <div class="form-group"><label>PIN (4-6 Digit)</label><input type="text" id="usrPin" class="form-control" maxlength="6" required></div>
+        <div class="form-group"><label>Nama Tampilan</label><input type="text" id="usrDisplay" class="form-control" required></div>
+        <div class="grid-2" style="gap: 10px;">
+          <div class="form-group"><label>Hak Akses</label>
+            <select id="usrRole" class="form-control"><option value="ViewOnly">View Only (Lihat Saja)</option><option value="Editor">Editor (Bisa Edit)</option></select>
+          </div>
+          <div class="form-group"><label>Status</label>
+            <select id="usrStatus" class="form-control"><option value="Aktif">Aktif</option><option value="Nonaktif">Nonaktif</option></select>
+          </div>
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 8px;">
+          <button type="button" class="btn btn-outline" onclick="closeModal('modalUser')">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Akun</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <?!= include('js'); ?>
+</body>
+</html>
