@@ -1,0 +1,516 @@
+<script>
+  let currentUser = null;
+  let appData = {
+    config: { limitPengeluaran: 1500000, semesterAktif: "Semester 1" },
+    users: [],
+    tugas: [],
+    jadwal: [],
+    keuangan: [],
+    absensi: [],
+    ipk: [],
+    catatan: []
+  };
+
+  const HARI_ID = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+
+  window.onload = function() {
+    const now = new Date();
+    document.getElementById("todayDateBadge").textContent = "📅 " + now.toLocaleDateString("id-ID", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+    
+    const todayIso = now.toISOString().split("T")[0];
+    if (document.getElementById("keuTanggal")) document.getElementById("keuTanggal").value = todayIso;
+    if (document.getElementById("absTanggal")) document.getElementById("absTanggal").value = todayIso;
+
+    const saved = sessionStorage.getItem("kuliahku_user");
+    if (saved) {
+      currentUser = JSON.parse(saved);
+      enterApp();
+    }
+  };
+
+  function showToast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.style.display = "block";
+    setTimeout(() => { t.style.display = "none"; }, 3000);
+  }
+
+  function formatRupiah(num) {
+    return "Rp " + Number(num || 0).toLocaleString("id-ID");
+  }
+
+  function handleLogin(e) {
+    e.preventDefault();
+    const u = document.getElementById("loginUsername").value;
+    const p = document.getElementById("loginPin").value;
+    const btn = document.getElementById("btnLogin");
+    btn.textContent = "Memeriksa...";
+    btn.disabled = true;
+
+    google.script.run.withSuccessHandler(res => {
+      btn.textContent = "Masuk ke Dashboard";
+      btn.disabled = false;
+      if (!res.success) {
+        showToast("❌ " + res.message);
+        return;
+      }
+      currentUser = res.user;
+      sessionStorage.setItem("kuliahku_user", JSON.stringify(currentUser));
+      enterApp();
+    }).loginUser(u, p);
+  }
+
+  function enterApp() {
+    document.getElementById("loginScreen").classList.add("hidden");
+    document.getElementById("appScreen").classList.remove("hidden");
+    document.getElementById("userProfileBadge").textContent = `👤 ${currentUser.nama} (${currentUser.role})`;
+    document.getElementById("cardStudentName").textContent = currentUser.nama;
+    document.getElementById("cardStudentRole").textContent = `${currentUser.role} • ${currentUser.username}`;
+    
+    if (currentUser.role !== "Owner") {
+      document.getElementById("ownerOnlySettings").innerHTML = `<div class="card"><p style="color:var(--text-muted)">Pengaturan sistem hanya dapat diakses oleh akun Owner.</p></div>`;
+    }
+    refreshData();
+  }
+
+  function logout() {
+    sessionStorage.removeItem("kuliahku_user");
+    location.reload();
+  }
+
+  function refreshData() {
+    showToast("⏳ Menyinkronkan data...");
+    google.script.run.withSuccessHandler(res => {
+      if (res.success) {
+        appData = res;
+        renderAll();
+        showToast("✅ Data diperbarui");
+      }
+    }).getAllDashboardData(currentUser);
+  }
+
+  function switchTab(tabName, btnEl) {
+    document.querySelectorAll(".tab-section").forEach(el => el.classList.add("hidden"));
+    document.getElementById("tab-" + tabName).classList.remove("hidden");
+    if (btnEl) {
+      document.querySelectorAll(".nav-item").forEach(b => b.classList.remove("active"));
+      btnEl.classList.add("active");
+    }
+  }
+
+  function openModal(id) { document.getElementById(id).classList.add("open"); }
+  function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+
+  // RENDER SEMUA KOMPONEN
+  function renderAll() {
+    renderOverview();
+    renderTugas();
+    renderJadwal();
+    renderKeuangan();
+    renderAkademik();
+    renderSettings();
+  }
+
+  function renderOverview() {
+    let totalMasuk = 0, totalKeluar = 0;
+    let catTotals = { "Makan & Minum": 0, "Kebutuhan Kuliah": 0, "Transportasi": 0, "Hiburan": 0, "Lainnya": 0 };
+
+    appData.keuangan.forEach(k => {
+      const nom = Number(k.Nominal) || 0;
+      if (k.Jenis === "Pemasukan") {
+        totalMasuk += nom;
+      } else {
+        totalKeluar += nom;
+        if (catTotals[k.Kategori] !== undefined) catTotals[k.Kategori] += nom;
+        else catTotals["Lainnya"] += nom;
+      }
+    });
+
+    const saldo = totalMasuk - totalKeluar;
+    const limit = Number(appData.config.limitPengeluaran) || 1500000;
+    const pct = Math.min(100, Math.round((totalKeluar / limit) * 100));
+
+    document.getElementById("badgeSemester").textContent = appData.config.semesterAktif;
+    document.getElementById("ovTotalSaldo").textContent = formatRupiah(saldo);
+    document.getElementById("ovPemasukanInfo").textContent = `+ Pemasukan: ${formatRupiah(totalMasuk)}`;
+    document.getElementById("ovTotalKeluar").textContent = formatRupiah(totalKeluar);
+    document.getElementById("ovLimitText").textContent = `dari batas ${formatRupiah(limit)}`;
+    
+    const badgePct = document.getElementById("ovLimitPercent");
+    badgePct.textContent = `${pct}% Limit`;
+    badgePct.className = "badge " + (pct >= 80 ? "badge-red" : "badge-amber");
+
+    const offset = 267 - (267 * pct) / 100;
+    const gaugeArc = document.getElementById("gaugeArc");
+    gaugeArc.style.strokeDashoffset = offset;
+    gaugeArc.style.stroke = pct >= 80 ? "#EF4444" : "#635BFF";
+
+    document.getElementById("catMakan").textContent = formatRupiah(catTotals["Makan & Minum"]);
+    document.getElementById("catKuliah").textContent = formatRupiah(catTotals["Kebutuhan Kuliah"]);
+    document.getElementById("catLainnya").textContent = formatRupiah(catTotals["Transportasi"] + catTotals["Hiburan"] + catTotals["Lainnya"]);
+
+    const maxCat = Math.max(...Object.values(catTotals), 1);
+    const barHtml = Object.keys(catTotals).map(cat => {
+      const h = Math.max(12, Math.round((catTotals[cat] / maxCat) * 100));
+      const shortName = cat.split(" ")[0];
+      return `<div class="bar-col">
+        <div class="bar-fill ${catTotals[cat] === maxCat && maxCat > 1 ? 'highlight' : ''}" style="height:${h}%" title="${cat}: ${formatRupiah(catTotals[cat])}"></div>
+        <span style="font-size:10px; color:var(--text-muted)">${shortName}</span>
+      </div>`;
+    }).join("");
+    document.getElementById("cashFlowBars").innerHTML = barHtml;
+
+    const aktifTugas = appData.tugas.filter(t => t.Status !== "Selesai");
+    document.getElementById("ovTugasAktif").textContent = `${aktifTugas.length} Tugas`;
+    
+    const upcomingHtml = aktifTugas.slice(0, 4).map(t => `
+      <div class="list-item">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <div class="item-icon">📌</div>
+          <div>
+            <div style="font-size:13px; font-weight:700;">${t.Judul}</div>
+            <div style="font-size:11px; color:var(--text-muted);">${t.MataKuliah} • ${String(t.Deadline).replace("T", " ")}</div>
+          </div>
+        </div>
+        <span class="badge ${t.Prioritas === 'Tinggi' ? 'badge-red' : 'badge-purple'}">${t.Prioritas}</span>
+      </div>
+    `).join("") || `<p style="font-size:12px; color:var(--text-muted);">Semua tugas selesai!</p>`;
+    document.getElementById("ovTugasList").innerHTML = upcomingHtml;
+
+    const todayName = HARI_ID[new Date().getDay()];
+    const todayIso = new Date().toISOString().split("T")[0];
+    const jadwalToday = appData.jadwal.filter(j => (j.Tipe === "Rutin" && j.Hari === todayName) || (j.Tipe === "Sekali" && j.Tanggal === todayIso));
+    
+    document.getElementById("ovJadwalList").innerHTML = jadwalToday.map(j => `
+      <div class="list-item">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <div class="item-icon">🕒</div>
+          <div>
+            <div style="font-size:13px; font-weight:700;">${j.MataKuliah}</div>
+            <div style="font-size:11px; color:var(--text-muted);">${j.JamMulai} - ${j.JamSelesai} • ${j.Ruangan || '-'}</div>
+          </div>
+        </div>
+        <span class="badge badge-green">${j.Tipe}</span>
+      </div>
+    `).join("") || `<p style="font-size:12px; color:var(--text-muted);">Tidak ada jadwal kuliah hari ini (${todayName}).</p>`;
+
+    const ipkVal = calculateIPK();
+    document.getElementById("ovIpkBadge").textContent = `IPK: ${ipkVal}`;
+    document.getElementById("akademikIpkTotal").textContent = `IPK: ${ipkVal}`;
+
+    const totalAbs = appData.absensi.length;
+    const hadirAbs = appData.absensi.filter(a => a.Status === "Hadir").length;
+    const absPct = totalAbs ? Math.round((hadirAbs / totalAbs) * 100) : 100;
+    document.getElementById("ovAbsenPct").textContent = `${absPct}%`;
+  }
+
+  function calculateIPK() {
+    let totalSks = 0, totalMutu = 0;
+    appData.ipk.forEach(item => {
+      const sks = Number(item.SKS) || 0;
+      const bobot = Number(item.Bobot) || 0;
+      totalSks += sks;
+      totalMutu += (sks * bobot);
+    });
+    return totalSks ? (totalMutu / totalSks).toFixed(2) : "0.00";
+  }
+
+  function renderTugas() {
+    const filter = document.getElementById("filterStatusTugas").value;
+    const q = document.getElementById("globalSearch").value.toLowerCase();
+    const filtered = appData.tugas.filter(t => {
+      const matchStatus = filter === "ALL" || t.Status === filter;
+      const matchQuery = !q || t.Judul.toLowerCase().includes(q) || t.MataKuliah.toLowerCase().includes(q);
+      return matchStatus && matchQuery;
+    });
+
+    document.getElementById("tbodyTugas").innerHTML = filtered.map(t => `
+      <tr>
+        <td><b>${t.Judul}</b><br><span style="font-size:11px; color:var(--text-muted)">${t.ID}</span></td>
+        <td>${t.MataKuliah}</td>
+        <td>${String(t.Deadline).replace("T", " ")}</td>
+        <td><span class="badge ${t.Prioritas === 'Tinggi' ? 'badge-red' : 'badge-amber'}">${t.Prioritas}</span></td>
+        <td>
+          <select class="form-control" style="padding:4px 8px; font-size:12px;" onchange="changeTugasStatus('${t.ID}', this.value)">
+            <option ${t.Status === 'Belum Dikerjakan' ? 'selected' : ''}>Belum Dikerjakan</option>
+            <option ${t.Status === 'Proses' ? 'selected' : ''}>Proses</option>
+            <option ${t.Status === 'Selesai' ? 'selected' : ''}>Selesai</option>
+          </select>
+        </td>
+        <td>${t.FileURL ? `<a href="${t.FileURL}" target="_blank" class="badge badge-purple">Buka Drive</a>` : '-'}</td>
+        <td><button class="btn btn-outline btn-sm" style="color:var(--danger)" onclick="deleteItem('Tugas', '${t.ID}')">Hapus</button></td>
+      </tr>
+    `).join("") || `<tr><td colspan="7" style="text-align:center;">Belum ada tugas.</td></tr>`;
+  }
+
+  function renderJadwal() {
+    document.getElementById("tbodyJadwal").innerHTML = appData.jadwal.map(j => `
+      <tr>
+        <td><b>${j.Tipe === 'Rutin' ? j.Hari : j.Tanggal}</b></td>
+        <td>${j.JamMulai} - ${j.JamSelesai}</td>
+        <td><b>${j.MataKuliah}</b></td>
+        <td>${j.Ruangan || '-'} (${j.Dosen || '-'})</td>
+        <td><span class="badge badge-purple">${j.Tipe}</span></td>
+        <td><button class="btn btn-outline btn-sm" style="color:var(--danger)" onclick="deleteItem('Jadwal', '${j.ID}')">Hapus</button></td>
+      </tr>
+    `).join("") || `<tr><td colspan="6" style="text-align:center;">Belum ada jadwal.</td></tr>`;
+  }
+
+  function renderKeuangan() {
+    const q = document.getElementById("globalSearch").value.toLowerCase();
+    const list = appData.keuangan.filter(k => !q || k.Kategori.toLowerCase().includes(q) || String(k.Catatan).toLowerCase().includes(q));
+    document.getElementById("tbodyKeuangan").innerHTML = list.slice().reverse().map(k => `
+      <tr>
+        <td>${k.Tanggal}</td>
+        <td><b>${k.Kategori}</b><br><span style="font-size:11px; color:var(--text-muted)">${k.Catatan || '-'}</span></td>
+        <td><span class="badge ${k.Jenis === 'Pemasukan' ? 'badge-green' : 'badge-red'}">${k.Jenis}</span></td>
+        <td style="font-weight:700; color:${k.Jenis === 'Pemasukan' ? 'var(--success)' : 'var(--text-dark)'}">${formatRupiah(k.Nominal)}</td>
+        <td>${k.BuktiURL ? `<a href="${k.BuktiURL}" target="_blank" class="badge badge-purple">Lihat Struk</a>` : '-'}</td>
+        <td>
+          <div style="display:flex; gap:6px;">
+            <button class="btn btn-outline btn-sm" style="color:var(--primary)" onclick="openModalKeuangan('${k.ID}')">Edit</button>
+            <button class="btn btn-outline btn-sm" style="color:var(--danger)" onclick="deleteItem('Keuangan', '${k.ID}')">Hapus</button>
+          </div>
+        </td>
+      </tr>
+    `).join("") || `<tr><td colspan="6" style="text-align:center;">Belum ada transaksi.</td></tr>`;
+  }
+
+  function openModalKeuangan(id = "") {
+    const titleEl = document.getElementById("modalKeuanganTitle");
+    if (id) {
+      const item = appData.keuangan.find(k => String(k.ID) === String(id));
+      if (!item) return;
+      titleEl.textContent = "Edit Transaksi Uang Saku";
+      document.getElementById("keuId").value = item.ID;
+      document.getElementById("keuBuktiLama").value = item.BuktiURL || "";
+      document.getElementById("keuJenis").value = item.Jenis;
+      document.getElementById("keuKategori").value = item.Kategori;
+      document.getElementById("keuNominal").value = item.Nominal;
+      document.getElementById("keuTanggal").value = item.Tanggal;
+      document.getElementById("keuCatatan").value = item.Catatan || "";
+      document.getElementById("keuFile").value = "";
+    } else {
+      titleEl.textContent = "Catat Transaksi Uang Saku";
+      document.getElementById("keuId").value = "";
+      document.getElementById("keuBuktiLama").value = "";
+      document.getElementById("keuJenis").value = "Pengeluaran";
+      document.getElementById("keuKategori").value = "Makan & Minum";
+      document.getElementById("keuNominal").value = "";
+      document.getElementById("keuTanggal").value = new Date().toISOString().split("T")[0];
+      document.getElementById("keuCatatan").value = "";
+      document.getElementById("keuFile").value = "";
+    }
+    openModal("modalKeuangan");
+  }
+
+  function renderAkademik() {
+    const mapAbs = {};
+    appData.absensi.forEach(a => {
+      if (!mapAbs[a.MataKuliah]) mapAbs[a.MataKuliah] = { total: 0, hadir: 0 };
+      mapAbs[a.MataKuliah].total++;
+      if (a.Status === "Hadir") mapAbs[a.MataKuliah].hadir++;
+    });
+
+    document.getElementById("listAbsensi").innerHTML = Object.keys(mapAbs).map(mk => {
+      const pct = Math.round((mapAbs[mk].hadir / mapAbs[mk].total) * 100);
+      return `<div class="list-item">
+        <div>
+          <div style="font-size:13px; font-weight:700;">${mk}</div>
+          <div style="font-size:11px; color:var(--text-muted);">Hadir ${mapAbs[mk].hadir} dari ${mapAbs[mk].total} pertemuan</div>
+        </div>
+        <span class="badge ${pct >= 75 ? 'badge-green' : 'badge-red'}">${pct}%</span>
+      </div>`;
+    }).join("") || `<p style="font-size:12px; color:var(--text-muted);">Belum ada data absensi.</p>`;
+
+    document.getElementById("listIPK").innerHTML = appData.ipk.map(n => `
+      <div class="list-item">
+        <div>
+          <div style="font-size:13px; font-weight:700;">${n.MataKuliah}</div>
+          <div style="font-size:11px; color:var(--text-muted);">${n.Semester} • ${n.SKS} SKS</div>
+        </div>
+        <span class="badge badge-purple">${n.NilaiHuruf} (${n.Bobot})</span>
+      </div>
+    `).join("") || `<p style="font-size:12px; color:var(--text-muted);">Belum ada nilai.</p>`;
+
+    document.getElementById("listCatatan").innerHTML = appData.catatan.map(c => `
+      <div class="list-item" style="flex-direction:column; align-items:flex-start;">
+        <div style="display:flex; justify-content:space-between; width:100%;">
+          <span class="badge badge-purple">${c.MataKuliah}</span>
+          <span style="font-size:10px; color:var(--text-muted);">${c.TanggalUpdate}</span>
+        </div>
+        <div style="font-size:13px; font-weight:700; margin-top:4px;">${c.Judul}</div>
+        <div style="font-size:12px; color:var(--text-muted);">${c.Isi}</div>
+      </div>
+    `).join("") || `<p style="font-size:12px; color:var(--text-muted);">Belum ada catatan.</p>`;
+  }
+
+  function renderSettings() {
+    if (currentUser.role !== "Owner") return;
+    document.getElementById("setLimitInput").value = appData.config.limitPengeluaran;
+    document.getElementById("setSemesterInput").value = appData.config.semesterAktif;
+
+    document.getElementById("tbodyUsers").innerHTML = appData.users.map(u => `
+      <tr>
+        <td><b>${u.Username}</b></td>
+        <td>${u.NamaTampilan}</td>
+        <td><span class="badge badge-purple">${u.Role}</span></td>
+        <td><span class="badge ${u.Status === 'Aktif' ? 'badge-green' : 'badge-red'}">${u.Status}</span></td>
+      </tr>
+    `).join("");
+  }
+
+  function handleGlobalSearch() {
+    renderTugas();
+    renderKeuangan();
+  }
+
+  // HELPER BACA FILE INPUT
+  function readFileBase64(fileInput) {
+    return new Promise(resolve => {
+      if (!fileInput || !fileInput.files || !fileInput.files[0]) {
+        resolve(null);
+        return;
+      }
+      const file = fileInput.files[0];
+      const reader = new FileReader();
+      reader.onload = () => resolve({ data: reader.result, name: file.name, mime: file.type });
+      reader.readAsDataURL(file);
+    });
+  }
+
+  // SUBMIT HANDLERS
+  async function submitTugas(e) {
+    e.preventDefault();
+    showToast("⏳ Menyimpan tugas...");
+    const fileObj = await readFileBase64(document.getElementById("tgsFile"));
+    const payload = {
+      Judul: document.getElementById("tgsJudul").value,
+      MataKuliah: document.getElementById("tgsMatkul").value,
+      Deskripsi: document.getElementById("tgsDesk").value,
+      Deadline: document.getElementById("tgsDeadline").value,
+      Prioritas: document.getElementById("tgsPrioritas").value,
+      Status: "Belum Dikerjakan",
+      fileData: fileObj ? fileObj.data : null,
+      fileName: fileObj ? fileObj.name : "",
+      fileMime: fileObj ? fileObj.mime : ""
+    };
+    closeModal("modalTugas");
+    e.target.reset();
+    google.script.run.withSuccessHandler(res => {
+      showToast(res.message);
+      refreshData();
+    }).saveTugas(payload, currentUser);
+  }
+
+  function changeTugasStatus(id, status) {
+    google.script.run.withSuccessHandler(() => {
+      showToast("✅ Status diperbarui");
+      refreshData();
+    }).updateStatusTugas(id, status, currentUser);
+  }
+
+  function submitJadwal(e) {
+    e.preventDefault();
+    const payload = {
+      Tipe: document.getElementById("jdwTipe").value,
+      Hari: document.getElementById("jdwHari").value,
+      Tanggal: document.getElementById("jdwTanggal").value,
+      JamMulai: document.getElementById("jdwMulai").value,
+      JamSelesai: document.getElementById("jdwSelesai").value,
+      MataKuliah: document.getElementById("jdwMatkul").value,
+      Ruangan: document.getElementById("jdwRuang").value,
+      Dosen: document.getElementById("jdwDosen").value
+    };
+    closeModal("modalJadwal");
+    e.target.reset();
+    google.script.run.withSuccessHandler(res => {
+      showToast(res.message);
+      refreshData();
+    }).saveJadwal(payload, currentUser);
+  }
+
+  async function submitKeuangan(e) {
+    e.preventDefault();
+    showToast("⏳ Menyimpan transaksi...");
+    const fileObj = await readFileBase64(document.getElementById("keuFile"));
+    const payload = {
+      ID: document.getElementById("keuId").value,
+      BuktiURL: document.getElementById("keuBuktiLama").value,
+      Jenis: document.getElementById("keuJenis").value,
+      Kategori: document.getElementById("keuKategori").value,
+      Nominal: document.getElementById("keuNominal").value,
+      Tanggal: document.getElementById("keuTanggal").value,
+      Catatan: document.getElementById("keuCatatan").value,
+      fileData: fileObj ? fileObj.data : null,
+      fileName: fileObj ? fileObj.name : "",
+      fileMime: fileObj ? fileObj.mime : ""
+    };
+    closeModal("modalKeuangan");
+    e.target.reset();
+    google.script.run.withSuccessHandler(res => {
+      showToast(res.message);
+      refreshData();
+    }).saveKeuangan(payload, currentUser);
+  }
+
+  function submitAbsensi(e) {
+    e.preventDefault();
+    const payload = {
+      MataKuliah: document.getElementById("absMatkul").value,
+      PertemuanKe: document.getElementById("absKe").value,
+      Tanggal: document.getElementById("absTanggal").value,
+      Status: document.getElementById("absStatus").value,
+      Keterangan: document.getElementById("absKet").value
+    };
+    closeModal("modalAbsensi");
+    google.script.run.withSuccessHandler(res => { showToast(res.message); refreshData(); }).saveAbsensi(payload, currentUser);
+  }
+
+  function submitIPK(e) {
+    e.preventDefault();
+    const payload = {
+      Semester: document.getElementById("ipkSem").value,
+      MataKuliah: document.getElementById("ipkMatkul").value,
+      SKS: document.getElementById("ipkSks").value,
+      NilaiHuruf: document.getElementById("ipkHuruf").value
+    };
+    closeModal("modalIPK");
+    google.script.run.withSuccessHandler(res => { showToast(res.message); refreshData(); }).saveIPK(payload, currentUser);
+  }
+
+  function submitCatatan(e) {
+    e.preventDefault();
+    const payload = {
+      MataKuliah: document.getElementById("ctnMatkul").value,
+      Judul: document.getElementById("ctnJudul").value,
+      Isi: document.getElementById("ctnIsi").value
+    };
+    closeModal("modalCatatan");
+    google.script.run.withSuccessHandler(res => { showToast(res.message); refreshData(); }).saveCatatan(payload, currentUser);
+  }
+
+  function submitUser(e) {
+    e.preventDefault();
+    const payload = {
+      Username: document.getElementById("usrName").value,
+      PIN: document.getElementById("usrPin").value,
+      NamaTampilan: document.getElementById("usrDisplay").value,
+      Role: document.getElementById("usrRole").value,
+      Status: document.getElementById("usrStatus").value
+    };
+    closeModal("modalUser");
+    google.script.run.withSuccessHandler(res => { showToast(res.message); refreshData(); }).saveUserAccount(payload, currentUser);
+  }
+
+  function saveSettings() {
+    const limit = document.getElementById("setLimitInput").value;
+    const sem = document.getElementById("setSemesterInput").value;
+    google.script.run.withSuccessHandler(res => { showToast(res.message); refreshData(); }).updateOwnerSettings(limit, sem, currentUser);
+  }
+
+  function deleteItem(sheetName, id) {
+    if (!confirm("Hapus data ini?")) return;
+    google.script.run.withSuccessHandler(res => { showToast(res.message); refreshData(); }).deleteRowById(sheetName, id, currentUser);
+  }
+</script>
